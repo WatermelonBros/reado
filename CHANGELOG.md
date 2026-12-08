@@ -11,6 +11,8 @@ commit.
 
 ## [Unreleased]
 
+## [1.34.2] — 2026-12-08
+
 ### Fixed
 
 - macOS: the browser pane handles sign-ins like a desktop browser. Company SSO with
@@ -3163,7 +3165,8 @@ Initial public releases (0.1.0 – 0.1.19).
 - Full-width status bar with a left-truncated path.
 - Persist terminal dock position and size across restarts.
 
-[Unreleased]: https://github.com/WatermelonBros/reado/compare/v1.34.1...HEAD
+[Unreleased]: https://github.com/WatermelonBros/reado/compare/v1.34.2...HEAD
+[1.34.2]: https://github.com/WatermelonBros/reado/compare/v1.34.1...v1.34.2
 [1.34.1]: https://github.com/WatermelonBros/reado/compare/v1.34.0...v1.34.1
 [1.34.0]: https://github.com/WatermelonBros/reado/compare/v1.33.2...v1.34.0
 [1.33.2]: https://github.com/WatermelonBros/reado/compare/v1.33.1...v1.33.2
