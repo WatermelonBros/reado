@@ -150,3 +150,7 @@ objc2-app-kit = { version = "0.3", features = [
   "NSMenuItem",
 ] }
 objc2-foundation = "0.3"
+# The preview's auth handling (see `preview_mac.rs`): a completion-handler block,
+# and keychain identities for client-certificate SSO. Both already in the tree.
+block2 = "0.6"
+security-framework = "3"

@@ -4725,6 +4725,7 @@ version = "0.1.0"
 dependencies = [
  "axum",
  "axum-server",
+ "block2",
  "chrono",
  "core-foundation",
  "encoding_rs",
@@ -4749,6 +4750,7 @@ dependencies = [
  "reqwest 0.12.28",
  "rusqlite",
  "rustls",
+ "security-framework",
  "sentry",
  "serde",
  "serde_json",

@@ -10,8 +10,9 @@
 //! DOM, input) will be layered on later via `eval` + a scoped data-back channel;
 //! this module is just the pane's lifecycle and placement.
 
+use tauri::webview::{NewWindowFeatures, NewWindowResponse};
 use tauri::{
-    Manager, PhysicalPosition, PhysicalSize, Runtime, WebviewUrl, WebviewWindow,
+    AppHandle, Manager, PhysicalPosition, PhysicalSize, Runtime, WebviewUrl, WebviewWindow,
     WebviewWindowBuilder, Window,
 };
 
@@ -377,6 +378,40 @@ fn web_url(url: &str) -> Result<tauri::Url, String> {
     }
 }
 
+/// Label prefix of the windows a previewed page opens (`window.open`, `target=_blank`).
+pub const POPUP_PREFIX: &str = "previewpopup::";
+
+/// Give a page's `window.open` a real window, as a browser does — SSO logins
+/// often run in a popup that hands the token back to its opener. Without this
+/// handler wry drops the request and the login button does nothing.
+/// `window_features` shares the opener's WebKit configuration, so cookies and
+/// `window.opener` work; on top, because the docked pane floats above Reado.
+fn open_popup<R: Runtime>(app: &AppHandle<R>, features: NewWindowFeatures) -> NewWindowResponse<R> {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    static NEXT: AtomicUsize = AtomicUsize::new(0);
+    let label = format!("{POPUP_PREFIX}{}", NEXT.fetch_add(1, Ordering::Relaxed));
+    let blank = WebviewUrl::External("about:blank".parse().expect("static URL"));
+    let built = WebviewWindowBuilder::new(app, label, blank)
+        .window_features(features)
+        .title("Reado")
+        .always_on_top(true)
+        .on_document_title_changed(|w, title| {
+            let _ = w.set_title(&title);
+        })
+        .build();
+    match built {
+        Ok(window) => NewWindowResponse::Create { window },
+        Err(e) => {
+            crate::log::warn(
+                "preview",
+                "popup window could not be created",
+                serde_json::json!({ "error": e.to_string() }),
+            );
+            NewWindowResponse::Deny
+        }
+    }
+}
+
 /// Open the preview at `url` over the given pane rect, or navigate + reposition an
 /// existing one. Called by the frontend when the user opens/moves the pane.
 #[tauri::command]
@@ -400,6 +435,9 @@ pub fn preview_open<R: Runtime>(
         .app_handle()
         .get_webview_window(window.label())
         .ok_or("host window not found")?;
+    #[cfg(target_os = "macos")]
+    crate::preview_mac::install();
+    let app = window.app_handle().clone();
     let builder = WebviewWindowBuilder::new(
         window.app_handle(),
         preview_label(&window),
@@ -417,9 +455,12 @@ pub fn preview_open<R: Runtime>(
     .always_on_top(true)
     .focused(false)
     .initialization_script(BRIDGE)
+    .on_new_window(move |_url, features| open_popup(&app, features))
     .inner_size(w.max(1.0), h.max(1.0));
     let builder = builder.parent(&main).map_err(|e| e.to_string())?;
     let pv = builder.build().map_err(|e| e.to_string())?;
+    #[cfg(target_os = "macos")]
+    let _ = pv.with_webview(|w| crate::preview_mac::allow_script_popups(w.inner()));
     pv.set_position(pos).map_err(|e| e.to_string())?;
     pv.set_size(size).map_err(|e| e.to_string())?;
     Ok(())
@@ -668,12 +709,18 @@ pub fn preview_detach<R: Runtime>(
     }
     let parsed = web_url(&url)?;
     let label = format!("previewwin::{}", window.label());
-    tauri::WebviewWindowBuilder::new(&app, label, WebviewUrl::External(parsed))
+    #[cfg(target_os = "macos")]
+    crate::preview_mac::install();
+    let opener = app.clone();
+    let _win = tauri::WebviewWindowBuilder::new(&app, label, WebviewUrl::External(parsed))
         .title("Preview — Reado")
         .inner_size(960.0, 720.0)
         .initialization_script(BRIDGE)
+        .on_new_window(move |_url, features| open_popup(&opener, features))
         .build()
         .map_err(|e| e.to_string())?;
+    #[cfg(target_os = "macos")]
+    let _ = _win.with_webview(|w| crate::preview_mac::allow_script_popups(w.inner()));
     Ok(())
 }
 

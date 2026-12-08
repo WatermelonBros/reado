@@ -29,6 +29,8 @@ mod menu;
 mod ovsx;
 mod pairing;
 mod preview;
+#[cfg(target_os = "macos")]
+mod preview_mac;
 mod proc;
 mod progress;
 mod pty;
@@ -81,7 +83,15 @@ pub fn run_with(extend: impl FnOnce(tauri::Builder<tauri::Wry>) -> tauri::Builde
             }
             instance_args::forward(app, &rest);
         }))
-        .plugin(tauri_plugin_opener::init())
+        // No click script: the plugin injects it into *every* webview, the browser
+        // pane included, where it cancelled each `target="_blank"` click and tried
+        // to IPC a page that has no IPC, so the link did nothing. Reado's own links
+        // are routed by `navGuard.ts` already.
+        .plugin(
+            tauri_plugin_opener::Builder::new()
+                .open_js_links_on_click(false)
+                .build(),
+        )
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
@@ -393,7 +403,7 @@ fn on_window_event(window: &tauri::Window, event: &tauri::WindowEvent) {
         }
     }
     if let tauri::WindowEvent::Focused(true) = event {
-        if preview {
+        if preview || window.label().starts_with(preview::POPUP_PREFIX) {
             return;
         }
         log::debug(

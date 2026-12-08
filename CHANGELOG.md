@@ -11,6 +11,19 @@ commit.
 
 ## [Unreleased]
 
+### Fixed
+
+- macOS: the browser pane handles sign-ins like a desktop browser. Company SSO with
+  Kerberos goes through with the Mac's own ticket. Basic, Digest and NTLM logins ask
+  for a username and password, and a site that asks for a client certificate offers
+  the keychain's. An app that redirected to such a login used to leave the pane blank.
+- macOS: a page that fails to load shows why, with a Try Again button, instead of a
+  blank white pane. For an invalid certificate, you can choose to visit the site
+  anyway, as in Chrome.
+- In the browser pane, links that open a new window (`window.open`,
+  `target="_blank"`), like SSO login popups, now open one. Before, a `target="_blank"`
+  link did nothing. The opener stays connected, and the popup can close itself.
+
 ## [1.34.1] — 2026-11-26
 
 ### Changed
